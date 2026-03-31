@@ -1,0 +1,89 @@
+{
+    "name": "ipl_full_pipeline",
+    "properties": {
+        "description": "IPL Intelligence Platform — End-to-end pipeline. Runs Bronze ingestion, Silver transformation, and Gold aggregations in sequence. Each activity triggers the corresponding Databricks notebook.",
+        "activities": [
+            {
+                "name": "run_bronze",
+                "description": "Reads raw IPL CSVs from ADLS and saves as Delta Lake Bronze tables",
+                "type": "DatabricksNotebook",
+                "dependsOn": [],
+                "policy": {
+                    "timeout": "0.12:00:00",
+                    "retry": 1,
+                    "retryIntervalInSeconds": 30
+                },
+                "typeProperties": {
+                    "notebookPath": "/Users/youremail/01_bronze_ingestion",
+                    "baseParameters": {
+                        "storage_account_name": {
+                            "value": "@pipeline().parameters.storage_account_name",
+                            "type": "Expression"
+                        }
+                    }
+                },
+                "linkedServiceName": {
+                    "referenceName": "ls_databricks",
+                    "type": "LinkedServiceReference"
+                }
+            },
+            {
+                "name": "run_silver",
+                "description": "Reads Bronze Delta tables, cleans and enriches data, saves as Silver Delta tables",
+                "type": "DatabricksNotebook",
+                "dependsOn": [
+                    {
+                        "activity": "run_bronze",
+                        "dependencyConditions": ["Succeeded"]
+                    }
+                ],
+                "policy": {
+                    "timeout": "0.12:00:00",
+                    "retry": 1,
+                    "retryIntervalInSeconds": 30
+                },
+                "typeProperties": {
+                    "notebookPath": "/Users/youremail/02_silver_transformation"
+                },
+                "linkedServiceName": {
+                    "referenceName": "ls_databricks",
+                    "type": "LinkedServiceReference"
+                }
+            },
+            {
+                "name": "run_gold",
+                "description": "Reads Silver Delta tables and produces 4 Gold business metric tables using Spark SQL",
+                "type": "DatabricksNotebook",
+                "dependsOn": [
+                    {
+                        "activity": "run_silver",
+                        "dependencyConditions": ["Succeeded"]
+                    }
+                ],
+                "policy": {
+                    "timeout": "0.12:00:00",
+                    "retry": 1,
+                    "retryIntervalInSeconds": 30
+                },
+                "typeProperties": {
+                    "notebookPath": "/Users/youremail/03_gold_aggregations"
+                },
+                "linkedServiceName": {
+                    "referenceName": "ls_databricks",
+                    "type": "LinkedServiceReference"
+                }
+            }
+        ],
+        "parameters": {
+            "storage_account_name": {
+                "type": "string",
+                "defaultValue": "iplstorageXXXX"
+            }
+        },
+        "annotations": [
+            "ipl-intelligence-platform",
+            "medallion-architecture",
+            "delta-lake"
+        ]
+    }
+}
